@@ -1,0 +1,56 @@
+name: Post a Short
+
+# Runs the private story-channel code (see daily.yml).
+on:
+  # cron-job.org starts this at 07:05, 07:35, 18:05 and 18:35 Abuja time;
+  # these are backups. It posts only when a slot is due.
+  schedule:
+    - cron: '47 6 * * *'
+    - cron: '47 17 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: story-repo
+  cancel-in-progress: false
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GH_TOKEN: ${{ secrets.STORY_TOKEN }}
+      GH_REPO: degordonstech/story-channel
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: degordonstech/story-channel
+          token: ${{ secrets.STORY_TOKEN }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+      - run: pip install -q requests pillow fonttools
+      - name: Post the next Short
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          IG_USER_ID: ${{ secrets.IG_USER_ID }}
+          TIKTOK_CLIENT_KEY: ${{ secrets.TIKTOK_CLIENT_KEY }}
+          TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
+          TIKTOK_REFRESH_TOKEN: ${{ secrets.TIKTOK_REFRESH_TOKEN }}
+          TIKTOK_MODE: ${{ vars.TIKTOK_MODE }}
+          YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
+          YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
+          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
+          YT_AUDITED: ${{ vars.YT_AUDITED }}
+          POST_SLOTS_UTC: ${{ vars.POST_SLOTS_UTC }}
+        run: python -m pipeline.post
+      - name: Post the next serial episode
+        if: always()
+        env:
+          FB_PAGE_ID: ${{ secrets.FB_PAGE_ID }}
+          FB_PAGE_TOKEN: ${{ secrets.FB_PAGE_TOKEN }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+        run: python -m pipeline.serial post
